@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Despeje
+Comment=Revisa y quita apps que ya no usas
+Exec=@BIN@
+Icon=dev.codebynas.Despeje
+Categories=System;
+Keywords=desinstalar;borrar;apps;programas;quitar;
+StartupWMClass=dev.codebynas.Despeje

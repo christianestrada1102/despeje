@@ -1,0 +1,40 @@
+:root {
+  --window-bg-color: #111111; --window-fg-color: #ededed; --view-bg-color: #111111; --view-fg-color: #ededed;
+  --headerbar-bg-color: #111111; --headerbar-fg-color: #ededed; --headerbar-backdrop-color: #111111; --headerbar-shade-color: rgb(255 255 255 / 10%);
+  --dialog-bg-color: #1a1a1a; --dialog-fg-color: #ededed; --popover-bg-color: #1a1a1a; --popover-fg-color: #ededed;
+  --accent-bg-color: #ff6b1a; --accent-fg-color: #111111; --accent-color: #ff8a47;
+  --destructive-bg-color: #d13b3b; --destructive-fg-color: #ffffff; --destructive-color: #f07070;
+}
+@define-color accent_bg_color #ff6b1a; @define-color accent_fg_color #111111; @define-color accent_color #ff8a47;
+@define-color window_bg_color #111111; @define-color window_fg_color #ededed; @define-color headerbar_bg_color #111111;
+@define-color dialog_bg_color #1a1a1a; @define-color dialog_fg_color #ededed; @define-color destructive_bg_color #d13b3b; @define-color destructive_fg_color #ffffff;
+window, headerbar { background-color: #111111; color: #ededed; }
+.titlebar, headerbar { box-shadow: none; border-bottom: 1px solid alpha(currentColor, .1); }
+button { border-radius: 6px; }
+.pestana { font-weight: 500; padding: 4px 10px; border-radius: 6px; color: alpha(currentColor, .6); }
+.pestana:checked { color: @window_fg_color; background: alpha(currentColor, .09); }
+.resumen { padding: 14px 20px 10px; color: alpha(currentColor, .65); }
+.columnas { padding: 0 20px 0 72px; border-bottom: 1px solid alpha(currentColor, .1); }
+.columna { min-height: 0; padding: 5px 0; font-size: 12px; font-weight: 500; color: alpha(currentColor, .55); border-radius: 0; background: none; }
+.columna:hover { color: @window_fg_color; background: none; }
+.lista { background: transparent; }
+.lista > row { padding: 0; border-radius: 0; margin: 0; }
+.lista > row:hover { background: alpha(currentColor, .035); }
+.lista > row:selected { background: alpha(currentColor, .08); }
+.fila { padding: 9px 20px; }
+.fila image { color: alpha(currentColor, .4); }
+.nombre { font-weight: 500; }
+.motivo, .dato { font-size: 12px; color: alpha(currentColor, .6); }
+.tamano, .dato, .valor { font-feature-settings: "tnum"; }
+.lado { border-left: 1px solid alpha(currentColor, .1); }
+.detalle { padding: 22px 20px 24px; }
+.titulo { font-size: 18px; font-weight: 600; margin-top: 12px; }
+.tenue { color: alpha(currentColor, .6); }
+.seccion { font-weight: 600; margin-top: 20px; margin-bottom: 4px; }
+.par { padding: 2px 0; }
+.ruta { font-family: monospace; font-size: 11px; color: alpha(currentColor, .7); padding: 1px 0; }
+.nota { margin-top: 16px; padding: 10px 12px; border: 1px solid alpha(currentColor, .14); border-radius: 6px; }
+.nota-titulo { font-size: 12px; font-weight: 600; color: @accent_color; }
+.accion { padding: 10px 20px; border-top: 1px solid alpha(currentColor, .12); }
+.vacio { color: alpha(currentColor, .6); padding: 40px; }
+.plan { border: 1px solid alpha(currentColor, .12); border-radius: 6px; padding: 8px 12px; }
