@@ -126,7 +126,7 @@ cd despeje
 ./instalar.sh
 ```
 
-La primera compilación tarda unos dos minutos. Después búscalo como **Despeje** en tu lanzador. Si tu cuenta tiene acceso al repo privado, clónalo con `gh repo clone christianestrada1102/despeje`.
+La primera compilación tarda unos dos minutos. Después búscalo como **Despeje** en tu lanzador.
 
 Para actualizar: `git pull && ./instalar.sh`
 
