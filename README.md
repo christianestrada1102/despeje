@@ -1,6 +1,6 @@
 <div align="center">
   <h1>Despeje</h1>
-  <p><strong>Panel para ver qué apps ocupan espacio en tu Linux, cuáles no parece que uses y quitarlas sin romper el sistema</strong></p>
+  <p><strong>Native panel to see which apps take up space on your Linux system, which ones you may not be using, and remove them safely</strong></p>
 
   <p>
     <img src="https://img.shields.io/badge/Rust-000000?style=flat&logo=rust&logoColor=white" />
@@ -10,127 +10,129 @@
   </p>
 
   <p>
-    <a href="#instalación">📦 Instalar</a> ·
-    <a href="https://github.com/christianestrada1102/despeje/issues">🐛 Reportar un problema</a>
+    <a href="#installation">📦 Install</a> ·
+    <a href="https://github.com/christianestrada1102/despeje/issues">🐛 Report Bug</a>
   </p>
 </div>
 
 ---
 
-## ¿Qué es Despeje?
+## About
 
-Una app nativa que junta en una sola lista los paquetes del sistema, las apps instaladas a mano y los accesos web. Estima cuáles llevan tiempo sin uso, protege lo que tu sistema necesita y te enseña el plan completo antes de quitar algo. No deja nada corriendo de fondo.
+A native app that brings system packages, manually installed apps and web shortcuts into a single list. It estimates which ones have gone unused, protects what your system needs, and shows the full plan before removing anything. Nothing keeps running in the background.
 
-> Hecho y mantenido por **[Christian Estrada](https://github.com/christianestrada1102)** (@CodeByNas)
-> Chihuahua, México
+> Built and maintained by **[Christian Estrada](https://github.com/christianestrada1102)** (@CodeByNas)
+> Chihuahua, Mexico
+
+The interface and terminal commands are in Spanish.
 
 ---
 
-## Funcionalidades
+## Key Features
 
-| Función | Descripción |
+| Feature | Description |
 |---|---|
-| 🧹 Sugeridas | Apps con más de 21 días sin actividad que nada de tu configuración menciona |
-| 🔒 Protegidas | Sistema, dependencias de otras apps y tus proyectos. No se pueden quitar desde aquí |
-| 📋 Plan antes de borrar | Lista exacta de paquetes, librerías y archivos que se van, con su tamaño |
-| 🗑️ Papelera | Las apps manuales y los datos van a la papelera, nunca se borran directo |
-| 💾 Datos aparte | Sesiones, configuración y caché sólo se quitan si marcas la casilla |
-| ⌨️ Terminal | Los mismos datos y acciones por comandos, con salida en JSON |
-| 🤖 Notas de Claude | Claude Code puede revisar tus apps y dejar recomendaciones visibles en el panel |
+| 🧹 Suggestions | Apps with no activity for more than 21 days that your configuration never mentions |
+| 🔒 Protected apps | System components, dependencies of other apps and your own projects cannot be removed from here |
+| 📋 Plan before removal | Exact list of packages, libraries and files that will go, with sizes |
+| 🗑️ Trash | Manually installed apps and data go to the trash, never deleted directly |
+| 💾 Data kept separate | Sessions, settings and cache are only removed if you tick the box |
+| ⌨️ Terminal | Same data and actions from the command line, with JSON output |
+| 🤖 Claude notes | Claude Code can review your apps and leave recommendations visible in the panel |
 
 ---
 
-## Vista previa
+## Preview
 
-![Apps sugeridas con su detalle](docs/sugeridas.png)
+![Suggested apps with details](docs/sugeridas.png)
 
-![Plan completo antes de confirmar](docs/confirmar.png)
+![Full plan before confirming](docs/confirmar.png)
 
 ---
 
-## Stack técnico
+## Tech Stack
 
 ```
-Rust                     → Inventario, reglas de seguridad y comandos
-GTK4 + libadwaita        → Interfaz nativa
-serde / serde_json       → Salida JSON e inventario guardado
-pacman                   → Base de paquetes, simulación y desinstalación
-polkit (pkexec)          → Ventana de contraseña del sistema
-Radix Icons              → Iconos SVG (MIT)
+Rust                     → Inventory, safety rules and commands
+GTK4 + libadwaita        → Native interface
+serde / serde_json       → JSON output and saved inventory
+pacman                   → Package database, dry runs and removal
+polkit (pkexec)          → System password prompt
+Radix Icons              → SVG icons (MIT)
 ```
 
 ---
 
-## Estructura del proyecto
+## Project Structure
 
 ```
 despeje/
 ├── src/
-│   ├── main.rs               # Comandos de terminal y arranque del panel
-│   ├── motor.rs              # Inventario, tamaños, señales de uso y clasificación
-│   ├── quitar.rs             # Plan, barreras de seguridad y desinstalación
-│   └── ui.rs                 # Ventana GTK4
+│   ├── main.rs               # Terminal commands and panel startup
+│   ├── motor.rs              # Inventory, sizes, usage signals and classification
+│   ├── quitar.rs             # Removal plan, safety checks and uninstall
+│   └── ui.rs                 # GTK4 window
 ├── data/
-│   ├── estilo.css            # Colores y espaciado
-│   ├── icons/                # Radix Icons y su licencia
-│   └── dev.codebynas.*       # Icono y acceso del lanzador
-├── docs/                     # Capturas
-├── instalar.sh               # Compila e instala para tu usuario
+│   ├── estilo.css            # Colors and spacing
+│   ├── icons/                # Radix Icons and their license
+│   └── dev.codebynas.*       # App icon and launcher entry
+├── docs/                     # Screenshots
+├── instalar.sh               # Builds and installs for your user
 └── README.md
 ```
 
 ---
 
-## Cómo decide
+## How It Decides
 
-Linux no guarda cuándo abriste cada app. El uso es una **estimación** con estas señales:
+Linux does not record when you last opened an app. Usage is an **estimate** based on these signals:
 
-| Señal | De dónde sale |
+| Signal | Source |
 |---|---|
-| Actividad | Fecha más reciente en las carpetas de configuración, caché y datos de la app |
-| Terminal | Historial de fish |
-| Abierta ahora | Procesos en ejecución |
-| Configuración | Menciones en Hyprland, Waybar, servicios de usuario y `~/.local/bin` |
-| Predeterminada | Tipos de archivo y enlaces en `mimeapps.list` |
+| Activity | Most recent date in the app's config, cache and data folders |
+| Terminal | fish history |
+| Open now | Running processes |
+| Configuration | Mentions in Hyprland, Waybar, user services and `~/.local/bin` |
+| Default app | File types and links in `mimeapps.list` |
 
-Si no encuentra rastros de uso, no la sugiere: la app podría guardar sus datos con otro nombre.
+If it finds no trace of use, it does not suggest the app: its data could be stored under another name.
 
-## Cómo quita
+## How It Removes
 
-1. Vuelve a leer el sistema y se detiene si la app está abierta o protegida.
-2. Simula la desinstalación con `pacman -Rs --print` y muestra todo lo que saldría.
-3. Pide tu contraseña y quita los paquetes.
-4. Manda a la papelera los archivos de apps manuales, y los datos si lo pediste.
+1. Reads the system again and stops if the app is open or protected.
+2. Simulates the removal with `pacman -Rs --print` and shows everything that would go.
+3. Asks for your password and removes the packages.
+4. Moves the files of manually installed apps to the trash, plus their data if you asked for it.
 
-Cada operación queda registrada en `~/.local/state/despeje/historial.jsonl`.
+Every operation is logged in `~/.local/state/despeje/historial.jsonl`.
 
-> **Lee la lista completa antes de confirmar.** Un script tuyo puede usar una librería sin que pacman lo sepa. Si no reconoces algo, déjalo.
+> **Read the full list before confirming.** One of your scripts may use a library without pacman knowing. If you don't recognize something, leave it.
 
 ---
 
-## Instalación
+## Installation
 
-### Requisitos
+### Prerequisites
 
-- CachyOS, Arch o una derivada con `pacman`
-- Un agente de polkit para la contraseña (Omarchy, GNOME y Plasma ya lo traen)
+- CachyOS, Arch or another `pacman`-based derivative
+- A polkit agent for the password prompt (Omarchy, GNOME and Plasma already include one)
 
-### Pasos
+### Setup
 
 ```bash
-# Clonar
+# Clone
 git clone https://github.com/christianestrada1102/despeje.git
 cd despeje
 
-# Compilar e instalar (sin sudo; instala Rust y GTK4 si faltan)
+# Build and install (no sudo; installs Rust and GTK4 if missing)
 ./instalar.sh
 ```
 
-La primera compilación tarda unos dos minutos. Después búscalo como **Despeje** en tu lanzador.
+The first build takes about two minutes. Then look for **Despeje** in your launcher.
 
-Para actualizar: `git pull && ./instalar.sh`
+To update: `git pull && ./instalar.sh`
 
-### Desinstalar
+### Uninstall
 
 ```bash
 rm ~/.local/bin/despeje \
@@ -140,36 +142,36 @@ rm ~/.local/bin/despeje \
 
 ---
 
-## Comandos
+## Commands
 
-| Comando | Descripción |
+| Command | Description |
 |---|---|
-| `despeje` | Abre el panel |
-| `despeje lista [--sugeridas] [--json]` | Lista las apps con su tamaño y clasificación |
-| `despeje ver ID` | Detalle de una app |
-| `despeje recomendar ID "motivo"` | Deja una nota visible en el panel |
-| `despeje quitar ID... [--con-datos]` | Muestra el plan sin tocar nada |
-| `despeje quitar ID... --confirmar` | Ejecuta el plan |
+| `despeje` | Opens the panel |
+| `despeje lista [--sugeridas] [--json]` | Lists apps with size and classification (`--sugeridas`: suggestions only) |
+| `despeje ver ID` | Shows the details of an app |
+| `despeje recomendar ID "reason"` | Leaves a note visible in the panel |
+| `despeje quitar ID... [--con-datos]` | Shows the removal plan without touching anything (`--con-datos`: include data) |
+| `despeje quitar ID... --confirmar` | Runs the plan |
 
-En el panel: `Ctrl+F` busca y `Ctrl+R` vuelve a revisar.
+In the panel, `Ctrl+F` searches and `Ctrl+R` scans again.
 
 ---
 
-## Licencia
+## License
 
 ```
 MIT License
 Copyright (c) 2026 CodeByNas
 ```
 
-El texto completo está en [LICENSE](LICENSE).
+See the full [LICENSE](LICENSE) file for details.
 
 ---
 
-## Autor
+## Author
 
 **Christian Estrada**
-Chihuahua, México
+Chihuahua, Mexico
 
 [![LinkedIn](https://img.shields.io/badge/LinkedIn-000000?style=for-the-badge&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/christian-estrada-a59130386/)
 [![GitHub](https://img.shields.io/badge/GitHub-100000?style=for-the-badge&logo=github&logoColor=white)](https://github.com/christianestrada1102)
