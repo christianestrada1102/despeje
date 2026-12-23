@@ -1,9 +1,10 @@
 [Desktop Entry]
 Type=Application
 Name=Despeje
-Comment=Revisa y quita apps que ya no usas
+Comment=Review and remove apps you no longer use
+Comment[es]=Revisa y quita apps que ya no usas
 Exec=@BIN@
 Icon=dev.codebynas.Despeje
 Categories=System;
-Keywords=desinstalar;borrar;apps;programas;quitar;
+Keywords=uninstall;remove;apps;programs;desinstalar;borrar;programas;quitar;
 StartupWMClass=dev.codebynas.Despeje

@@ -1,4 +1,6 @@
 //! Quitar apps: primero un plan exacto, luego ejecutarlo. Nada se borra directo: los archivos van a la papelera.
+use crate::idioma::t;
+use crate::tf;
 use crate::motor::{self, App, Tipo, Veredicto};
 use gtk::{gio, prelude::*};
 use serde::Serialize;
@@ -40,8 +42,8 @@ pub fn ruta_segura(p: &Path) -> bool {
 pub fn planear(apps: &[&App]) -> Result<Plan, String> {
     let mut p = Plan::default();
     for a in apps {
-        if a.veredicto == Veredicto::Protegida { return Err(format!("{} está protegida: {}", a.nombre, a.motivo)); }
-        if a.abierta { return Err(format!("{} está abierta. Ciérrala y vuelve a intentar.", a.nombre)); }
+        if a.veredicto == Veredicto::Protegida { return Err(tf!("{} está protegida: {}", "{} is protected: {}", a.nombre, a.motivo)); }
+        if a.abierta { return Err(tf!("{} está abierta. Ciérrala y vuelve a intentar.", "{} is open. Close it and try again.", a.nombre)); }
         p.apps.push(a.nombre.clone());
         p.paquetes.extend(a.paquete.clone());
         p.archivos.extend(a.archivos.clone());
@@ -49,13 +51,13 @@ pub fn planear(apps: &[&App]) -> Result<Plan, String> {
         p.bytes_datos += a.bytes_datos;
         if a.tipo == Tipo::Manual { p.bytes += a.bytes_programa; }
     }
-    if let Some(x) = p.archivos.iter().chain(&p.datos).find(|x| !ruta_segura(x)) { return Err(format!("No voy a tocar {}", x.display())); }
+    if let Some(x) = p.archivos.iter().chain(&p.datos).find(|x| !ruta_segura(x)) { return Err(tf!("No voy a tocar {}", "Refusing to touch {}", x.display())); }
     if !p.paquetes.is_empty() {
         let o = Command::new("pacman").env("LC_ALL", "C").args(["-Rs", "--print", "--print-format", "%n", "--"]).args(&p.paquetes).output().map_err(|e| e.to_string())?;
-        if !o.status.success() { return Err(format!("El sistema no permite quitarla:\n{}", String::from_utf8_lossy(&o.stderr).trim())); }
+        if !o.status.success() { return Err(tf!("El sistema no permite quitarla:\n{}", "The system does not allow removing it:\n{}", String::from_utf8_lossy(&o.stderr).trim())); }
         let base = motor::paquetes();
         p.salen = String::from_utf8_lossy(&o.stdout).lines().map(|n| (n.trim().to_string(), base.get(n.trim()).map_or(0, |x| x.bytes))).collect();
-        if let Some(x) = p.salen.iter().find(|x| motor::esencial(&x.0) && !p.paquetes.contains(&x.0)) { return Err(format!("Se llevaría {}, que es parte de tu sistema.", x.0)); }
+        if let Some(x) = p.salen.iter().find(|x| motor::esencial(&x.0) && !motor::entorno(&x.0) && !p.paquetes.contains(&x.0)) { return Err(tf!("Se llevaría {}, que es parte de tu sistema.", "It would also remove {}, which is part of your system.", x.0)); }
         p.salen.sort_by_key(|x| (!p.paquetes.contains(&x.0), std::cmp::Reverse(x.1)));
         p.bytes += p.salen.iter().map(|x| x.1).sum::<u64>();
     }
@@ -68,7 +70,7 @@ pub fn ejecutar(p: &Plan, con_datos: bool) -> Result<(), String> {
         let o = Command::new("pkexec").args(["pacman", "-Rs", "--noconfirm", "--"]).args(&p.paquetes).output().map_err(|e| e.to_string())?;
         match o.status.code() {
             Some(0) => {}
-            Some(126 | 127) => return Err("Cancelaste la contraseña. No se quitó nada.".into()),
+            Some(126 | 127) => return Err(t("Cancelaste la contraseña. No se quitó nada.", "You cancelled the password prompt. Nothing was removed.").into()),
             _ => return Err(String::from_utf8_lossy(&o.stderr).trim().chars().take(600).collect()),
         }
     }
@@ -82,7 +84,7 @@ pub fn ejecutar(p: &Plan, con_datos: bool) -> Result<(), String> {
     if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(motor::estado().join("historial.jsonl")) {
         let _ = writeln!(f, "{}", serde_json::json!({ "fecha": motor::ahora(), "con_datos": con_datos, "plan": p, "fallas": fallas }));
     }
-    if fallas.is_empty() { Ok(()) } else { Err(format!("No pude mandar a la papelera:\n{}", fallas.join("\n"))) }
+    if fallas.is_empty() { Ok(()) } else { Err(tf!("No pude mandar a la papelera:\n{}", "Could not move to the trash:\n{}", fallas.join("\n"))) }
 }
 
 #[cfg(test)]

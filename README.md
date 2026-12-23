@@ -24,7 +24,7 @@ A native app that brings system packages, manually installed apps and web shortc
 > Built and maintained by **[Christian Estrada](https://github.com/christianestrada1102)** (@CodeByNas)
 > Chihuahua, Mexico
 
-The interface and terminal commands are in Spanish.
+Available in English and Spanish. It follows your system language, and you can switch with the **ES / EN** buttons in the panel.
 
 ---
 
@@ -37,6 +37,7 @@ The interface and terminal commands are in Spanish.
 | 📋 Plan before removal | Exact list of packages, libraries and files that will go, with sizes |
 | 🗑️ Trash | Manually installed apps and data go to the trash, never deleted directly |
 | 💾 Data kept separate | Sessions, settings and cache are only removed if you tick the box |
+| 🌍 ES / EN | Interface, commands and installer in both languages |
 | ⌨️ Terminal | Same data and actions from the command line, with JSON output |
 | 🤖 Claude notes | Claude Code can review your apps and leave recommendations visible in the panel |
 
@@ -44,9 +45,9 @@ The interface and terminal commands are in Spanish.
 
 ## Preview
 
-![Suggested apps with details](docs/sugeridas.png)
+![App list with details](docs/panel.png)
 
-![Full plan before confirming](docs/confirmar.png)
+![Full plan before confirming](docs/plan.png)
 
 ---
 
@@ -69,6 +70,7 @@ Radix Icons              → SVG icons (MIT)
 despeje/
 ├── src/
 │   ├── main.rs               # Terminal commands and panel startup
+│   ├── idioma.rs             # Spanish / English selection
 │   ├── motor.rs              # Inventory, sizes, usage signals and classification
 │   ├── quitar.rs             # Removal plan, safety checks and uninstall
 │   └── ui.rs                 # GTK4 window
@@ -147,13 +149,14 @@ rm ~/.local/bin/despeje \
 | Command | Description |
 |---|---|
 | `despeje` | Opens the panel |
-| `despeje lista [--sugeridas] [--json]` | Lists apps with size and classification (`--sugeridas`: suggestions only) |
-| `despeje ver ID` | Shows the details of an app |
-| `despeje recomendar ID "reason"` | Leaves a note visible in the panel |
-| `despeje quitar ID... [--con-datos]` | Shows the removal plan without touching anything (`--con-datos`: include data) |
-| `despeje quitar ID... --confirmar` | Runs the plan |
+| `despeje list [--suggested] [--json]` | Lists apps with size and classification |
+| `despeje show ID` | Shows the details of an app |
+| `despeje recommend ID "reason"` | Leaves a note visible in the panel |
+| `despeje remove ID... [--with-data]` | Shows the removal plan without touching anything |
+| `despeje remove ID... --confirm` | Runs the plan |
+| `despeje language es\|en` | Changes the language |
 
-In the panel, `Ctrl+F` searches and `Ctrl+R` scans again.
+The Spanish names (`lista`, `ver`, `recomendar`, `quitar`) work too. In the panel, `Ctrl+F` searches and `Ctrl+R` scans again.
 
 ---
 

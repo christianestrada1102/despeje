@@ -1,3 +1,5 @@
+use crate::idioma::{self, en, t};
+use crate::tf;
 use crate::motor::{self, hace, tamano, App, Tipo, Veredicto};
 use crate::quitar;
 use adw::prelude::*;
@@ -31,6 +33,7 @@ struct Ui {
     orden: Cell<(Orden, bool)>,
     busca: RefCell<String>,
     leyendo: Cell<bool>,
+    idiomas: Vec<gtk::ToggleButton>,
 }
 
 fn texto(t: &str, clase: &str) -> gtk::Label {
@@ -65,7 +68,7 @@ fn svg(nombre: &str) -> gtk::Image {
     im
 }
 fn actividad(a: &App) -> String {
-    if a.abierta { "Abierta".into() } else { a.ultima_senal.map(hace).unwrap_or_else(|| "—".into()) }
+    if a.abierta { t("Abierta", "Open").into() } else { a.ultima_senal.map(hace).unwrap_or_else(|| "—".into()) }
 }
 
 pub fn abrir(captura: Option<String>) -> std::process::ExitCode {
@@ -75,14 +78,19 @@ pub fn abrir(captura: Option<String>) -> std::process::ExitCode {
         let css = gtk::CssProvider::new();
         css.load_from_string(CSS);
         gtk::style_context_add_provider_for_display(&gtk::gdk::Display::default().expect("pantalla"), &css, gtk::STYLE_PROVIDER_PRIORITY_USER + 1);
-        let ui = construir(app);
-        ui.apps.replace(motor::anterior());
-        ui.pintar();
-        ui.ventana.present();
-        leer(&ui);
+        let ui = montar(app);
         if let Some(c) = captura.clone() { capturar(&ui, c); }
     });
     if app.run_with_args::<&str>(&[]) == glib::ExitCode::SUCCESS { std::process::ExitCode::SUCCESS } else { std::process::ExitCode::FAILURE }
+}
+
+fn montar(app: &adw::Application) -> Rc<Ui> {
+    let ui = construir(app);
+    ui.apps.replace(motor::anterior());
+    ui.pintar();
+    ui.ventana.present();
+    leer(&ui);
+    ui
 }
 
 fn construir(app: &adw::Application) -> Rc<Ui> {
@@ -93,7 +101,7 @@ fn construir(app: &adw::Application) -> Rc<Ui> {
     let cab = adw::HeaderBar::builder().show_title(false).build();
     let tabs = caja(false, 4);
     let mut pestanas = vec![];
-    for (v, n) in [(Vista::Sugeridas, "Sugeridas"), (Vista::Todas, "Todas"), (Vista::Accesos, "Accesos web"), (Vista::Protegidas, "Protegidas")] {
+    for (v, n) in [(Vista::Sugeridas, t("Sugeridas", "Suggested")), (Vista::Todas, t("Todas", "All")), (Vista::Accesos, t("Accesos web", "Web shortcuts")), (Vista::Protegidas, t("Protegidas", "Protected"))] {
         let b = gtk::ToggleButton::builder().label(n).build();
         b.add_css_class("flat");
         b.add_css_class("pestana");
@@ -102,8 +110,27 @@ fn construir(app: &adw::Application) -> Rc<Ui> {
         pestanas.push((v, b, n));
     }
     cab.pack_start(&tabs);
-    let buscar = gtk::SearchEntry::builder().placeholder_text("Buscar").width_request(220).build();
+    let buscar = gtk::SearchEntry::builder().placeholder_text(t("Buscar", "Search")).width_request(200).build();
     cab.pack_end(&buscar);
+    // Idioma: se guarda y la ventana se vuelve a armar
+    let idiomas = caja(false, 0);
+    let mut botones: Vec<gtk::ToggleButton> = vec![];
+    for (ingles, n) in [(false, "ES"), (true, "EN")] {
+        let b = gtk::ToggleButton::builder().label(n).active(en() == ingles).tooltip_text(if ingles { "English" } else { "Español" }).build();
+        b.add_css_class("flat");
+        b.add_css_class("idioma");
+        if let Some(p) = botones.first() { b.set_group(Some(p)); }
+        let (app, v) = (app.clone(), ventana.downgrade());
+        b.connect_toggled(move |b| {
+            if !b.is_active() || en() == ingles { return; }
+            idioma::elegir(ingles);
+            montar(&app);
+            if let Some(v) = v.upgrade() { v.close(); }
+        });
+        idiomas.append(&b);
+        botones.push(b);
+    }
+    cab.pack_end(&idiomas);
     raiz.append(&cab);
 
     // Lista
@@ -143,9 +170,9 @@ fn construir(app: &adw::Application) -> Rc<Ui> {
     // Barra de acción: sólo aparece si marcaste algo
     let cuenta = texto("", "");
     cuenta.set_hexpand(true);
-    let limpiar = gtk::Button::with_label("Desmarcar");
+    let limpiar = gtk::Button::with_label(t("Desmarcar", "Clear"));
     limpiar.add_css_class("flat");
-    let quitar_b = gtk::Button::with_label("Revisar y quitar");
+    let quitar_b = gtk::Button::with_label(t("Revisar y quitar", "Review and remove"));
     quitar_b.add_css_class("suggested-action");
     let acc = caja(false, 8);
     acc.add_css_class("accion");
@@ -160,9 +187,9 @@ fn construir(app: &adw::Application) -> Rc<Ui> {
     ventana.set_content(Some(&avisos));
 
     let ui = Rc::new(Ui { ventana, avisos, lista, pila, detalle, resumen, pestanas, barra, cuenta, vacio, apps: Default::default(), marcadas: Default::default(),
-        vista: Cell::new(Vista::Sugeridas), orden: Cell::new((Orden::Tamano, true)), busca: Default::default(), leyendo: Cell::new(false) });
+        vista: Cell::new(Vista::Sugeridas), orden: Cell::new((Orden::Tamano, true)), busca: Default::default(), leyendo: Cell::new(false), idiomas: botones });
 
-    for (n, o, ancho) in [("Nombre", Orden::Nombre, -1), ("Actividad", Orden::Actividad, 110), ("Tamaño", Orden::Tamano, 76)] {
+    for (n, o, ancho) in [(t("Nombre", "Name"), Orden::Nombre, -1), (t("Actividad", "Activity"), Orden::Actividad, 110), (t("Tamaño", "Size"), Orden::Tamano, 76)] {
         let b = gtk::Button::builder().label(n).build();
         b.add_css_class("flat");
         b.add_css_class("columna");
@@ -220,7 +247,7 @@ fn construir(app: &adw::Application) -> Rc<Ui> {
         let ch = marca.child_by_name("marca").and_downcast::<gtk::CheckButton>().unwrap();
         let puesta = u.marcadas.borrow().contains(&a.id);
         ch.set_active(puesta);
-        ch.update_property(&[gtk::accessible::Property::Label(&format!("Marcar {}", a.nombre))]);
+        ch.update_property(&[gtk::accessible::Property::Label(&tf!("Marcar {}", "Select {}", a.nombre))]);
         marca.set_visible_child_name(if a.veredicto == Veredicto::Protegida { "candado" } else { "marca" });
         icono_app(&im, &a);
         n.set_label(&a.nombre);
@@ -294,12 +321,12 @@ impl Ui {
         }
         let suma = tamano(v.iter().map(|a| a.total()).sum());
         self.resumen.set_label(&match vista {
-            Vista::Sugeridas => format!("Ocupan {suma} y no parece que las uses. Revisa antes de quitar."),
-            Vista::Todas => format!("Ocupan {suma} con sus datos."),
-            Vista::Accesos => "Abren una página o un comando. Quitarlas sólo borra el acceso.".into(),
-            Vista::Protegidas => "Tu sistema, otras apps o tus proyectos dependen de ellas.".into(),
+            Vista::Sugeridas => tf!("Ocupan {} y no parece que las uses. Revisa antes de quitar.", "They take up {} and you may not be using them. Review before removing.", suma),
+            Vista::Todas => tf!("Ocupan {} con sus datos.", "They take up {} including their data.", suma),
+            Vista::Accesos => t("Abren una página o un comando. Quitarlas sólo borra el acceso.", "They open a page or a command. Removing them only deletes the shortcut.").into(),
+            Vista::Protegidas => t("Tu sistema, otras apps o tus proyectos dependen de ellas.", "Your system, other apps or your projects depend on them.").into(),
         });
-        self.vacio.set_label(if self.leyendo.get() && apps.is_empty() { "Revisando tus apps…" } else if !b.is_empty() { "Ninguna app se llama así." } else { "Nada que quitar. Todo lo que tienes parece estar en uso." });
+        self.vacio.set_label(if self.leyendo.get() && apps.is_empty() { t("Revisando tus apps…", "Checking your apps…") } else if !b.is_empty() { t("Ninguna app se llama así.", "No app matches that name.") } else { t("Nada que quitar. Todo lo que tienes parece estar en uso.", "Nothing to remove. Everything you have seems to be in use.") });
         self.pila.set_visible_child_name(if v.is_empty() { "vacio" } else { "lista" });
         drop((apps, b));
         self.contar();
@@ -312,7 +339,7 @@ impl Ui {
     }
     fn mostrar(&self, a: Option<&App>) {
         while let Some(h) = self.detalle.first_child() { self.detalle.remove(&h); }
-        let Some(a) = a else { self.detalle.append(&parrafo("Elige una app para ver qué ocupa y por qué está en esta lista.", "tenue")); return };
+        let Some(a) = a else { self.detalle.append(&parrafo(t("Elige una app para ver qué ocupa y por qué está en esta lista.", "Select an app to see what it takes up and why it is on this list."), "tenue")); return };
         let im = gtk::Image::builder().pixel_size(48).halign(gtk::Align::Start).build();
         icono_app(&im, a);
         self.detalle.append(&im);
@@ -335,25 +362,25 @@ impl Ui {
             f.append(&gtk::Label::builder().label(v).css_classes(["valor"]).build());
             self.detalle.append(&f);
         };
-        seccion(match a.veredicto { Veredicto::Sugerida => "Puedes quitarla", Veredicto::Revisar => "Revísala antes", Veredicto::Conservar => "Mejor déjala", Veredicto::Protegida => "No se puede quitar" });
+        seccion(match a.veredicto { Veredicto::Sugerida => t("Puedes quitarla", "You can remove it"), Veredicto::Revisar => t("Revísala antes", "Check it first"), Veredicto::Conservar => t("Mejor déjala", "Better keep it"), Veredicto::Protegida => t("No se puede quitar", "Cannot be removed") });
         self.detalle.append(&parrafo(&a.motivo, ""));
         for x in &a.avisos { self.detalle.append(&parrafo(x, "")); }
-        seccion("Espacio");
-        par("Programa", &tamano(a.bytes_programa));
-        if a.veredicto != Veredicto::Protegida { par("Datos y caché", &tamano(a.bytes_datos)); }
-        seccion("Origen");
-        par("Instalada", &a.instalada.map(hace).unwrap_or_else(|| "—".into()));
-        par("Con", match a.tipo { Tipo::Paquete => "el sistema", Tipo::Manual => "tu usuario", Tipo::Acceso => "acceso directo" });
-        if !a.version.is_empty() { par("Versión", a.version.rsplit(':').next().and_then(|v| v.split('-').next()).unwrap_or("")); }
+        seccion(t("Espacio", "Space"));
+        par(t("Programa", "Program"), &tamano(a.bytes_programa));
+        if a.veredicto != Veredicto::Protegida { par(t("Datos y caché", "Data and cache"), &tamano(a.bytes_datos)); }
+        seccion(t("Origen", "Source"));
+        par(t("Instalada", "Installed"), &a.instalada.map(hace).unwrap_or_else(|| "—".into()));
+        par(t("Tipo", "Type"), match a.tipo { Tipo::Paquete => t("paquete", "package"), Tipo::Manual => t("manual", "manual"), Tipo::Acceso => t("acceso directo", "shortcut") });
+        if !a.version.is_empty() { par(t("Versión", "Version"), a.version.rsplit(':').next().and_then(|v| v.split('-').next()).unwrap_or("")); }
         if !a.datos.is_empty() {
-            seccion("Carpetas de datos");
+            seccion(t("Carpetas de datos", "Data folders"));
             let c = motor::casa().to_string_lossy().into_owned();
             for d in &a.datos { let l = parrafo(&d.to_string_lossy().replace(&c, "~"), "ruta"); l.set_selectable(true); self.detalle.append(&l); }
         }
     }
-    fn error(&self, t: &str, d: &str) {
-        let x = adw::AlertDialog::new(Some(t), Some(d));
-        x.add_response("ok", "Entendido");
+    fn error(&self, titulo: &str, d: &str) {
+        let x = adw::AlertDialog::new(Some(titulo), Some(d));
+        x.add_response("ok", t("Entendido", "Got it"));
         x.present(Some(&self.ventana));
     }
 }
@@ -374,6 +401,8 @@ fn leer(ui: &Rc<Ui>) {
 
 fn revisar(ui: &Rc<Ui>) {
     let el: Vec<App> = { let m = ui.marcadas.borrow(); ui.apps.borrow().iter().filter(|a| m.contains(&a.id)).cloned().collect() };
+    ui.barra.set_sensitive(false);
+    ui.cuenta.set_label(t("Revisando qué se iría…", "Checking what would be removed…"));
     let u = ui.clone();
     glib::spawn_future_local(async move {
         // Se vuelve a leer: pudiste abrir una de estas apps desde la última vez
@@ -382,40 +411,42 @@ fn revisar(ui: &Rc<Ui>) {
             let el: Vec<&App> = el.iter().filter_map(|a| v.iter().find(|x| x.id == a.id)).collect();
             quitar::planear(&el)
         }).await;
-        match r { Ok(Ok(p)) => confirmar(&u, p), Ok(Err(e)) => u.error("No se puede quitar", &e), Err(_) => u.error("No se puede quitar", "Falló la revisión.") }
+        u.barra.set_sensitive(true);
+        u.contar();
+        match r { Ok(Ok(p)) => confirmar(&u, p), Ok(Err(e)) => u.error(t("No se puede quitar", "Cannot remove"), &e), Err(_) => u.error(t("No se puede quitar", "Cannot remove"), t("Falló la revisión.", "The check failed.")) }
     });
 }
 
 fn confirmar(ui: &Rc<Ui>, p: quitar::Plan) {
-    let d = adw::AlertDialog::new(Some(&if p.apps.len() == 1 { format!("Quitar {}", p.apps[0]) } else { format!("Quitar {} apps", p.apps.len()) }), None);
+    let d = adw::AlertDialog::new(Some(&if p.apps.len() == 1 { tf!("Quitar {}", "Remove {}", p.apps[0]) } else { tf!("Quitar {} apps", "Remove {} apps", p.apps.len()) }), None);
     let c = caja(true, 6);
     let l = caja(true, 4);
     let fila = |k: &str, v: &str| { let f = caja(false, 12); let a = parrafo(k, ""); a.set_hexpand(true); f.append(&a); f.append(&gtk::Label::builder().label(v).css_classes(["valor", "tenue"]).build()); l.append(&f); };
     let casa = motor::casa().to_string_lossy().into_owned();
     for (n, b) in &p.salen { fila(n, &tamano(*b)); }
-    for r in &p.archivos { fila(&r.to_string_lossy().replace(&casa, "~"), "papelera"); }
+    for r in &p.archivos { fila(&r.to_string_lossy().replace(&casa, "~"), t("papelera", "trash")); }
     let s = gtk::ScrolledWindow::builder().child(&l).max_content_height(240).propagate_natural_height(true).hscrollbar_policy(gtk::PolicyType::Never).build();
     s.add_css_class("plan");
     c.append(&s);
-    let datos = gtk::CheckButton::with_label(&format!("Quitar también sus datos y sesiones ({})", tamano(p.bytes_datos)));
+    let datos = gtk::CheckButton::with_label(&tf!("Quitar también sus datos y sesiones ({})", "Also remove their data and sessions ({})", tamano(p.bytes_datos)));
     if !p.datos.is_empty() {
         datos.set_tooltip_text(Some(&p.datos.iter().map(|r| r.to_string_lossy().replace(&casa, "~")).collect::<Vec<_>>().join("\n")));
         c.append(&datos);
     }
     let nota = parrafo("", "tenue");
     let poner = { let (n, p) = (nota.clone(), p.clone()); move |con: bool| {
-        let mut t = format!("Libera {}.", tamano(p.bytes + if con { p.bytes_datos } else { 0 }));
-        if !p.archivos.is_empty() || con { t += " Las carpetas van a la papelera; el espacio se libera al vaciarla."; }
-        if !p.paquetes.is_empty() { t += " Te pedirá tu contraseña.";
-            if std::path::Path::new("/usr/share/libalpm/hooks/zz-snap-pac-post.hook").exists() { t += " El sistema guarda un punto de restauración, así que ese espacio tarda en liberarse."; } }
-        n.set_label(&t);
+        let mut frase = tf!("Libera {}.", "Frees {}.", tamano(p.bytes + if con { p.bytes_datos } else { 0 }));
+        if !p.archivos.is_empty() || con { frase += t(" Las carpetas van a la papelera; el espacio se libera al vaciarla.", " Folders go to the trash; space is freed when you empty it."); }
+        if !p.paquetes.is_empty() { frase += t(" Te pedirá tu contraseña.", " You will be asked for your password.");
+            if std::path::Path::new("/usr/share/libalpm/hooks/zz-snap-pac-post.hook").exists() { frase += t(" El sistema guarda un punto de restauración, así que ese espacio tarda en liberarse.", " The system keeps a restore point, so that space takes a while to be freed."); } }
+        n.set_label(&frase);
     } };
     poner(false);
     datos.connect_toggled(move |x| poner(x.is_active()));
     c.append(&nota);
     d.set_extra_child(Some(&c));
-    d.add_response("no", "Cancelar");
-    d.add_response("si", "Quitar");
+    d.add_response("no", t("Cancelar", "Cancel"));
+    d.add_response("si", t("Quitar", "Remove"));
     d.set_response_appearance("si", adw::ResponseAppearance::Destructive);
     d.set_default_response(Some("no"));
     d.set_close_response("no");
@@ -428,9 +459,9 @@ fn confirmar(ui: &Rc<Ui>, p: quitar::Plan) {
             let r = gio::spawn_blocking(move || quitar::ejecutar(&p2, con)).await;
             u.barra.set_sensitive(true);
             match r {
-                Ok(Ok(())) => { u.marcadas.borrow_mut().clear(); u.avisos.add_toast(adw::Toast::new(&if p.apps.len() == 1 { format!("{} se quitó", p.apps[0]) } else { format!("{} apps se quitaron", p.apps.len()) })); }
-                Ok(Err(e)) => u.error("No se completó", &e),
-                Err(_) => u.error("No se completó", "Falló el proceso."),
+                Ok(Ok(())) => { u.marcadas.borrow_mut().clear(); u.avisos.add_toast(adw::Toast::new(&if p.apps.len() == 1 { tf!("{} se quitó", "{} was removed", p.apps[0]) } else { tf!("{} apps se quitaron", "{} apps were removed", p.apps.len()) })); }
+                Ok(Err(e)) => u.error(t("No se completó", "Not completed"), &e),
+                Err(_) => u.error(t("No se completó", "Not completed"), t("Falló el proceso.", "The process failed.")),
             }
             leer(&u);
         });
@@ -445,14 +476,17 @@ fn capturar(ui: &Rc<Ui>, ruta: String) {
         let modo = std::env::var("DESPEJE_MODO").unwrap_or_default();
         if modo.contains("todas") { u.pestanas[1].1.set_active(true); }
         if modo.contains("elige") {
-            let ids: Vec<String> = u.apps.borrow().iter().filter(|a| u.cabe(a, u.vista.get())).take(2).map(|a| a.id.clone()).collect();
+            let ids: Vec<String> = u.apps.borrow().iter().filter(|a| u.cabe(a, u.vista.get()) && !a.abierta).take(2).map(|a| a.id.clone()).collect();
             u.marcadas.borrow_mut().extend(ids);
             u.pintar();
             if let Some(o) = u.lista.item(0).and_downcast::<glib::BoxedAnyObject>() { u.mostrar(Some(&o.borrow::<App>())); }
         }
         if modo.contains("dialogo") { revisar(&u); }
-        glib::timeout_add_local_once(std::time::Duration::from_millis(3000), move || {
-            let w = &u.ventana;
+        let app = u.ventana.application();
+        if modo.contains("cambia") { if let Some(b) = u.idiomas.iter().find(|b| !b.is_active()) { b.set_active(true); } }
+        glib::timeout_add_local_once(std::time::Duration::from_millis(std::env::var("DESPEJE_ESPERA").ok().and_then(|v| v.parse().ok()).unwrap_or(3000)), move || {
+            let Some(w) = app.and_then(|a| a.active_window()) else { return };
+            let w = &w;
             let s = gtk::Snapshot::new();
             gtk::WidgetPaintable::new(Some(w)).snapshot(&s, w.width() as f64, w.height() as f64);
             if let (Some(n), Some(r)) = (s.to_node(), w.renderer()) { let _ = r.render_texture(n, None).save_to_png(&ruta); }

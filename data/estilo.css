@@ -38,3 +38,6 @@ button { border-radius: 6px; }
 .accion { padding: 10px 20px; border-top: 1px solid alpha(currentColor, .12); }
 .vacio { color: alpha(currentColor, .6); padding: 40px; }
 .plan { border: 1px solid alpha(currentColor, .12); border-radius: 6px; padding: 8px 12px; }
+.idioma { font-size: 12px; font-weight: 600; min-width: 0; padding: 4px 6px; background: none; color: alpha(currentColor, .45); }
+.idioma:hover { background: none; color: @window_fg_color; }
+.idioma:checked { background: none; color: @accent_color; }

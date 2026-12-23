@@ -1,4 +1,6 @@
 //! Inventario: qué apps hay, cuánto ocupan, qué señales de uso dejan y si es seguro quitarlas.
+use crate::idioma::{en, t};
+use crate::tf;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fs;
@@ -50,9 +52,9 @@ pub fn tamano(b: u64) -> String {
     let b = b as f64;
     if b >= 1e9 { format!("{:.1} GB", b / 1e9) } else if b >= 1e6 { format!("{:.0} MB", b / 1e6) } else if b >= 1e3 { format!("{:.0} kB", b / 1e3) } else { "—".into() }
 }
-pub fn hace(t: i64) -> String {
-    match (ahora() - t) / DIA {
-        i64::MIN..=0 => "hoy".into(), 1 => "ayer".into(), d @ 2..=59 => format!("hace {d} días"), d => format!("hace {} meses", d / 30),
+pub fn hace(cuando: i64) -> String {
+    match (ahora() - cuando) / DIA {
+        i64::MIN..=0 => t("hoy", "today").into(), 1 => t("ayer", "yesterday").into(), d @ 2..=59 => tf!("hace {} días", "{} days ago", d), d => tf!("hace {} meses", "{} months ago", d / 30),
     }
 }
 /// Para comparar nombres: "Google Chrome" == "google-chrome".
@@ -114,7 +116,7 @@ fn leer_desktop(ruta: &Path) -> Option<Entrada> {
         if dentro { if let Some((k, v)) = l.split_once('=') { c.entry(k.trim()).or_insert(v.trim()); } }
     }
     let g = |k: &str| c.get(k).unwrap_or(&"").to_string();
-    let loc = |k: &str| { let a = g(&format!("{k}[es_MX]")); if !a.is_empty() { return a; } let a = g(&format!("{k}[es]")); if a.is_empty() { g(k) } else { a } };
+    let loc = |k: &str| { if en() { return g(k); } let a = g(&format!("{k}[es_MX]")); if !a.is_empty() { return a; } let a = g(&format!("{k}[es]")); if a.is_empty() { g(k) } else { a } };
     let si = |k: &str| g(k).eq_ignore_ascii_case("true");
     if !g("Type").is_empty() && g("Type") != "Application" { return None; }
     Some(Entrada { clave: ruta.file_stem()?.to_string_lossy().into(), ruta: ruta.into(), nombre: g("Name"), comentario: loc("Comment"), exec: g("Exec"),
@@ -157,6 +159,9 @@ const NO_DATOS: &[&str] = &["applications", "icons", "fonts", "themes", "systemd
 const ALIAS: &[(&str, &[&str])] = &[("visual-studio-code-bin", &["Code", ".vscode"]), ("cursor-bin", &["Cursor", ".cursor"]), ("intellij-idea-community-edition-bin", &["JetBrains"]), ("intellij-idea-community-edition", &["JetBrains"]), ("beeper-bin", &["BeeperTexts", "Beeper"]), ("firefox", &["mozilla", ".mozilla"]),
     ("signal-desktop", &["Signal"]), ("obs-studio-browser", &["obs-studio"]), ("1password-beta", &["1Password"]), ("ChatGPT-Desktop", &["Codex"]), ("heroic-games-launcher-bin", &["heroic"]),
     ("davinci-resolve", &["DaVinciResolve"]), ("davinci-resolve-studio", &["DaVinciResolve"]), ("warp-terminal-bin", &["warp-terminal"]), ("spotify", &["spotify"]), ("xournalpp", &["xournalpp"])];
+
+/// Entornos que sí pueden irse junto con la única app que los usaba.
+pub fn entorno(p: &str) -> bool { ["electron", "jdk", "jre", "java-"].iter().any(|e| p.starts_with(e)) }
 
 /// Vienen con el sistema pero nada depende de ellas.
 const PRESCINDIBLE: &[&str] = &["cachyos-hello", "cachyos-packageinstaller"];
@@ -302,7 +307,7 @@ pub fn inventario() -> Vec<App> {
         let mia = !*atajo && (proyectos.iter().any(|p| *p == clave || (clave.len() >= 5 && p.starts_with(&clave))) || e.clave.contains("codebynas") || carpetas.iter().any(|d| prog.starts_with(d)) || base(&prog.to_string_lossy()).starts_with("codebynas"));
         if *atajo { a.tipo = Tipo::Acceso; a.archivos = vec![e.ruta.clone()]; }
         else { a.tipo = Tipo::Manual; a.archivos = if mia { vec![e.ruta.clone()] } else { archivos_manuales(e, prog, &ap) }; }
-        if mia { a.veredicto = Veredicto::Protegida; a.motivo = "Es un proyecto o herramienta tuya".into(); }
+        if mia { a.veredicto = Veredicto::Protegida; a.motivo = t("Es un proyecto o herramienta tuya", "One of your own projects or tools").into(); }
         candidatas.push((a, if *atajo || mia { vec![] } else { ap }));
     }
 
@@ -360,8 +365,8 @@ fn juzgar(a: &mut App, necesita: &HashMap<String, Vec<String>>, conf: &[(String,
     if a.veredicto == Veredicto::Protegida { return; }
     let id = a.id.to_lowercase();
     if a.paquete.is_some() {
-        if esencial(&id) { a.veredicto = Veredicto::Protegida; a.motivo = if id.starts_with("jdk") || id.starts_with("jre") { "La usan otros programas" } else { "Parte de tu sistema" }.into(); return; }
-        if let Some(v) = necesita.get(&a.id) { a.veredicto = Veredicto::Protegida; a.motivo = format!("La necesita {}", v.iter().take(3).cloned().collect::<Vec<_>>().join(", ")); return; }
+        if esencial(&id) { a.veredicto = Veredicto::Protegida; a.motivo = if id.starts_with("jdk") || id.starts_with("jre") { t("La usan otros programas", "Used by other programs") } else { t("Parte de tu sistema", "Part of your system") }.into(); return; }
+        if let Some(v) = necesita.get(&a.id) { a.veredicto = Veredicto::Protegida; a.motivo = tf!("La necesita {}", "Required by {}", v.iter().take(3).cloned().collect::<Vec<_>>().join(", ")); return; }
     }
     // Dónde aparece en tu configuración
     let mut nombres = vec![a.ejecutable.clone()];
@@ -370,26 +375,28 @@ fn juzgar(a: &mut App, necesita: &HashMap<String, Vec<String>>, conf: &[(String,
     let mut donde: Vec<&str> = conf.iter().filter(|(f, t)| !nombres.contains(f) && nombres.iter().any(|n| !(a.tipo == Tipo::Acceso && genericos.contains(&n.as_str())) && n.len() > 2 && menciona(t, n))).map(|x| x.0.as_str()).collect();
     donde.sort();
     donde.dedup();
-    if a.tipo != Tipo::Acceso && !donde.is_empty() { a.avisos.push(format!("Aparece en tu configuración: {}", donde.iter().take(4).copied().collect::<Vec<_>>().join(", "))); }
+    if a.tipo != Tipo::Acceso && !donde.is_empty() { a.avisos.push(tf!("Aparece en tu configuración: {}", "Mentioned in your configuration: {}", donde.iter().take(4).copied().collect::<Vec<_>>().join(", "))); }
     let mias: Vec<String> = a.paquete.as_ref().and_then(|p| claves.get(p)).cloned().unwrap_or_else(|| vec![a.id.clone()]);
     let tipos: Vec<&str> = predet.iter().filter(|x| mias.contains(&x.1)).map(|x| x.0.as_str()).collect();
-    if !tipos.is_empty() { a.avisos.push(format!("Es tu app predeterminada para {}{}", tipos[..tipos.len().min(2)].join(", "), if tipos.len() > 2 { format!(" y {} más", tipos.len() - 2) } else { String::new() })); }
+    if !tipos.is_empty() { a.avisos.push(tf!("Es tu app predeterminada para {}{}", "Your default app for {}{}", tipos[..tipos.len().min(2)].join(", "), if tipos.len() > 2 { tf!(" y {} más", " and {} more", tipos.len() - 2) } else { String::new() })); }
 
-    if a.tipo == Tipo::Acceso { a.veredicto = Veredicto::Conservar; a.motivo = "Acceso directo, casi no ocupa".into(); return; }
-    if a.abierta { a.motivo = "Abierta ahora".into(); return; }
+    if a.tipo == Tipo::Acceso { a.veredicto = Veredicto::Conservar; a.motivo = t("Acceso directo, casi no ocupa", "Shortcut, takes almost no space").into(); return; }
+    if a.abierta { a.motivo = t("Abierta ahora", "Open right now").into(); return; }
     let nuevo = a.instalada.is_some_and(|t| ahora() - t < 14 * DIA);
     let dudosa = if a.avisos.is_empty() && a.total() > 20_000_000 { Veredicto::Sugerida } else { Veredicto::Revisar };
     match a.ultima_senal {
-        Some(t) if ahora() - t < 21 * DIA => a.motivo = format!("Actividad {}", hace(t)),
-        _ if nuevo => a.motivo = "Recién instalada".into(),
-        Some(t) => { a.veredicto = dudosa; a.motivo = format!("Sin actividad desde {}", hace(t)); }
-        None => { a.veredicto = Veredicto::Revisar; a.motivo = "No encontré rastros de uso, pero podría guardarlos con otro nombre".into(); }
+        Some(t) if ahora() - t < 21 * DIA => a.motivo = tf!("Actividad {}", "Active {}", hace(t)),
+        _ if nuevo => a.motivo = t("Recién instalada", "Recently installed").into(),
+        Some(t) => { a.veredicto = dudosa; a.motivo = tf!("Sin actividad desde {}", "Last active {}", hace(t)); }
+        None => { a.veredicto = Veredicto::Revisar; a.motivo = t("No encontré rastros de uso, pero podría guardarlos con otro nombre", "No traces of use found, but they could be stored under another name").into(); }
     }
 }
 
+/// Uno por idioma, porque los motivos se guardan ya escritos.
+fn guardado() -> PathBuf { estado().join(t("inventario-es.json", "inventario-en.json")) }
 pub fn guardar(v: &[App]) {
     let _ = fs::create_dir_all(estado());
-    let _ = fs::write(estado().join("inventario.json"), serde_json::to_vec(v).unwrap_or_default());
+    let _ = fs::write(guardado(), serde_json::to_vec(v).unwrap_or_default());
 }
 /// Último inventario, para pintar la ventana al instante.
-pub fn anterior() -> Vec<App> { fs::read(estado().join("inventario.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default() }
+pub fn anterior() -> Vec<App> { fs::read(guardado()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default() }
